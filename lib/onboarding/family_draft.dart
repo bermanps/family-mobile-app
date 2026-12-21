@@ -9,6 +9,8 @@ enum FlowStep {
   priority,
   plan,
   createAccount,
+  verification,
+  home,
   existingAccount,
 }
 
@@ -82,7 +84,13 @@ class DraftStore {
   }
 
   Future<void> save(FamilyDraft draft) async {
-    await preferences.setString(key, jsonEncode(draft.toJson()));
+    // Verification and Inicio are simulated session screens, not a stored account.
+    final savedDraft = switch (draft.step) {
+      FlowStep.verification ||
+      FlowStep.home => draft.copyWith(step: FlowStep.createAccount),
+      _ => draft,
+    };
+    await preferences.setString(key, jsonEncode(savedDraft.toJson()));
   }
 }
 

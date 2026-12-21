@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'account/account_flow.dart';
 import 'onboarding/family_draft.dart';
 
 const brandBlue = Color(0xFF12386E);
@@ -81,6 +82,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late FamilyDraft draft;
   late TextEditingController nickname;
+  final registration = RegistrationDraft();
   final scroll = ScrollController();
   Future<void> lastSave = Future.value();
 
@@ -94,6 +96,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     nickname.dispose();
+    registration.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -125,6 +128,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void back() {
+    if (draft.step == FlowStep.home) return;
     final previous = switch (draft.step) {
       FlowStep.welcome => FlowStep.welcome,
       FlowStep.role || FlowStep.existingAccount => FlowStep.welcome,
@@ -132,13 +136,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       FlowStep.priority => FlowStep.child,
       FlowStep.plan => FlowStep.priority,
       FlowStep.createAccount => FlowStep.plan,
+      FlowStep.verification => FlowStep.createAccount,
+      FlowStep.home => FlowStep.home,
     };
     go(previous);
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: draft.step == FlowStep.welcome,
+    canPop: draft.step == FlowStep.welcome || draft.step == FlowStep.home,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) back();
     },
@@ -159,17 +165,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         .clamp(0, double.infinity)
                         .toDouble(),
                   ),
-                  child: IntrinsicHeight(
-                    child: switch (draft.step) {
-                      FlowStep.welcome => welcome(),
-                      FlowStep.role => rolePage(),
-                      FlowStep.child => childPage(),
-                      FlowStep.priority => priorityPage(),
-                      FlowStep.plan => planPage(),
-                      FlowStep.createAccount => placeholder(create: true),
-                      FlowStep.existingAccount => placeholder(create: false),
-                    },
-                  ),
+                  child: switch (draft.step) {
+                    FlowStep.createAccount ||
+                    FlowStep.verification => stepPage(),
+                    _ => IntrinsicHeight(child: stepPage()),
+                  },
                 ),
               ),
             ),
@@ -178,6 +178,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     ),
   );
+
+  Widget stepPage() => switch (draft.step) {
+    FlowStep.welcome => welcome(),
+    FlowStep.role => rolePage(),
+    FlowStep.child => childPage(),
+    FlowStep.priority => priorityPage(),
+    FlowStep.plan => planPage(),
+    FlowStep.createAccount => RegistrationPage(
+      draft: registration,
+      backButton: BackControl(onPressed: back),
+      onContinue: () => go(FlowStep.verification),
+    ),
+    FlowStep.verification => VerificationPage(
+      email: registration.email.text.trim(),
+      backButton: BackControl(onPressed: back),
+      onEditEmail: back,
+      onVerified: () {
+        registration.password.clear();
+        go(FlowStep.home);
+      },
+    ),
+    FlowStep.home => homePage(),
+    FlowStep.existingAccount => existingAccountPage(),
+  };
 
   Widget title(String text) =>
       Text(text, style: Theme.of(context).textTheme.headlineMedium);
@@ -436,7 +460,112 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget placeholder({required bool create}) => Column(
+  Widget homePage() {
+    final plan = SuggestedPlan.forPriority(draft.priority);
+    final name = registration.name.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Image.asset(
+                'assets/logo.png',
+                height: 45,
+                alignment: Alignment.centerLeft,
+              ),
+            ),
+            const SizedBox(width: 14),
+            CircleAvatar(
+              backgroundColor: const Color(0xFFE2EFFB),
+              foregroundColor: brandBlue,
+              child: Text(
+                name.isEmpty ? 'F' : name.characters.first.toUpperCase(),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const BrandStripe(),
+        const SizedBox(height: 24),
+        Text(
+          'Hola, ${name.isEmpty ? 'familia' : name}',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 6),
+        title('Tu siguiente paso'),
+        const SizedBox(height: 12),
+        body(
+          draft.nickname.isEmpty
+              ? 'Este es el plan que preparamos para tu familia.'
+              : 'Este es el plan que preparamos para acompañar a ${draft.nickname}.',
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: brandBlue,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Curso recomendado',
+                      style: TextStyle(
+                        color: Color(0xFFBDE0FA),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      plan.course,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      plan.reason,
+                      style: const TextStyle(color: Colors.white, height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Pictogram('book', size: 56),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Para tu día a día',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        PlanCard(
+          number: 'Primera herramienta',
+          title: plan.tool,
+          icon: 'calendar',
+        ),
+        PlanCard(number: 'Hábito semanal', title: plan.habit, icon: 'observe'),
+        const Spacer(),
+        const SizedBox(height: 14),
+        const TrialNotice(
+          message: 'Llegaste a Inicio. El contenido completo se incorporará en las siguientes etapas.',
+        ),
+      ],
+    );
+  }
+
+  Widget existingAccountPage() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Align(
@@ -449,12 +578,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Pictogram('family', size: 72),
       ),
       const SizedBox(height: 20),
-      title(create ? 'Crear mi cuenta gratis' : 'Ya tengo cuenta'),
+      title('Ya tengo cuenta'),
       const SizedBox(height: 12),
       body(
-        create
-            ? 'Tus respuestas quedaron guardadas en este teléfono. El registro estará disponible en la siguiente etapa de desarrollo.'
-            : 'El acceso a cuentas existentes estará disponible cuando se conecte el servicio de cuentas.',
+        'El acceso a cuentas existentes estará disponible cuando se conecte el servicio de cuentas.',
       ),
       const SizedBox(height: 20),
       const Card(
@@ -464,10 +591,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
       const Spacer(),
-      FilledButton(
-        onPressed: back,
-        child: Text(create ? 'Volver a mi plan' : 'Volver a bienvenida'),
-      ),
+      FilledButton(onPressed: back, child: const Text('Volver a bienvenida')),
     ],
   );
 }
