@@ -1,6 +1,6 @@
-# AILN Familias — CD-269
+# AILN Familias — CD-269 y CD-270
 
-Aplicación Flutter para Android. Primer ingreso de madres, padres y cuidadores, con un plan de ejemplo según su prioridad. Guarda las respuestas y la etapa del recorrido en el dispositivo y funciona sin conexión. El registro y el acceso existentes son pantallas provisionales para CD-270.
+Aplicación Flutter para Android. Primer ingreso de madres, padres y cuidadores, con un plan de ejemplo según su prioridad. Guarda las respuestas y la etapa del recorrido en el dispositivo y funciona sin conexión. El CD-270 incluye formulario de registro simulado, código de verificación de ejemplo e Inicio personalizado. No se crean cuentas reales, no se envían correos y no se guardan credenciales.
 
 ## Requisitos
 
@@ -33,6 +33,6 @@ flutter analyze
 flutter test
 ```
 
-Probar las cinco prioridades, omitir las tres preguntas, volver atrás, cerrar y abrir, revisar los botones de cuenta provisionales y repetir con tamaño de texto grande y teclado abierto. En Android activar modo avión y comprobar el recorrido desde el ícono.
+Probar las cinco prioridades, omitir las tres preguntas, volver atrás, cerrar y abrir, validar el formulario, corregir el correo y probar el código incorrecto y el código de ejemplo 123456 y repetir con tamaño de texto grande y teclado abierto. En Android activar modo avión y comprobar el recorrido desde el ícono.
 
 El contenido, la recomendación y los pictogramas son ejemplos de la propuesta visual aprobada. No hay cuentas reales ni servicios de backend en esta etapa.

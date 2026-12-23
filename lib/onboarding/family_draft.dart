@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../l10n/generated/app_localizations.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum FlowStep {
@@ -9,7 +11,12 @@ enum FlowStep {
   priority,
   plan,
   createAccount,
+  verification,
+  home,
   existingAccount,
+  recoveryRequest,
+  recoveryConfirm,
+  recoverySuccess,
 }
 
 enum FamilyPriority { autism, routines, communication, difficultMoments, sleep }
@@ -56,9 +63,22 @@ class FamilyDraft {
 
   static FamilyDraft fromJson(Map<String, dynamic> json) => FamilyDraft(
     step: FlowStep.values.asNameMap()[json['step']] ?? FlowStep.welcome,
-    role: json['role'] as String?,
+    role: switch (json['role']) {
+      'Mamá o papá' => 'parent',
+      'Otro familiar' => 'relative',
+      'Cuidador o cuidadora' => 'caregiver',
+      final String code => code,
+      _ => null,
+    },
     nickname: json['nickname'] as String? ?? '',
-    age: json['age'] as String?,
+    age: switch (json['age']) {
+      'Menos de 3 años' => 'under-3',
+      '3 a 5 años' => '3-5',
+      '6 a 11 años' => '6-11',
+      '12 años o más' => '12+',
+      final String code => code,
+      _ => null,
+    },
     priority: FamilyPriority.values.asNameMap()[json['priority']],
   );
 }
@@ -82,7 +102,18 @@ class DraftStore {
   }
 
   Future<void> save(FamilyDraft draft) async {
-    await preferences.setString(key, jsonEncode(draft.toJson()));
+    // Verification and Inicio are simulated session screens, not a stored account.
+    final savedDraft = switch (draft.step) {
+      FlowStep.verification ||
+      FlowStep.home => draft.copyWith(step: FlowStep.createAccount),
+      FlowStep.recoveryRequest ||
+      FlowStep.recoveryConfirm ||
+      FlowStep.recoverySuccess => draft.copyWith(
+        step: FlowStep.existingAccount,
+      ),
+      _ => draft,
+    };
+    await preferences.setString(key, jsonEncode(savedDraft.toJson()));
   }
 }
 
@@ -94,35 +125,35 @@ class PriorityOption {
   final String icon;
 }
 
-const priorities = [
+List<PriorityOption> priorities(AppLocalizations l10n) => [
   PriorityOption(
     FamilyPriority.autism,
-    'Comprender el autismo',
-    'Conocer el diagnóstico y los apoyos',
+    l10n.autismPriority,
+    l10n.autismDetail,
     'book',
   ),
   PriorityOption(
     FamilyPriority.routines,
-    'Organizar rutinas y cambios',
-    'Preparar las actividades de todos los días',
+    l10n.routinePriority,
+    l10n.routineDetail,
     'calendar',
   ),
   PriorityOption(
     FamilyPriority.communication,
-    'Acompañar la comunicación',
-    'Expresar necesidades y preferencias',
+    l10n.communicationPriority,
+    l10n.communicationDetail,
     'help',
   ),
   PriorityOption(
     FamilyPriority.difficultMoments,
-    'Acompañar momentos difíciles',
-    'Entender el malestar y brindarle apoyo',
+    l10n.difficultPriority,
+    l10n.difficultDetail,
     'observe',
   ),
   PriorityOption(
     FamilyPriority.sleep,
-    'Descanso y alimentación',
-    'Anticipar el descanso y la hora de comer',
+    l10n.sleepPriority,
+    l10n.sleepDetail,
     'moon',
   ),
 ];
@@ -134,42 +165,45 @@ class SuggestedPlan {
   final String tool;
   final String habit;
 
-  static SuggestedPlan forPriority(FamilyPriority? value) => switch (value) {
-    FamilyPriority.autism => const SuggestedPlan(
-      'Comprendé el autismo y qué apoyos pueden acompañar a tu hijo.',
-      '¿Qué es el autismo?',
-      'Prepararnos para salir',
-      'Anotar una observación en el diario',
+  static SuggestedPlan forPriority(
+    FamilyPriority? value,
+    AppLocalizations l10n,
+  ) => switch (value) {
+    FamilyPriority.autism => SuggestedPlan(
+      l10n.autismReason,
+      l10n.autismCourse,
+      l10n.outing,
+      l10n.observeHabit,
     ),
-    FamilyPriority.routines => const SuggestedPlan(
-      'Usá imágenes para anticipar las actividades cotidianas.',
-      'Elegir una imagen que se entienda',
-      'Prepararnos para salir',
-      'Anotar qué rutina funcionó esta semana',
+    FamilyPriority.routines => SuggestedPlan(
+      l10n.routineReason,
+      l10n.routineCourse,
+      l10n.outing,
+      l10n.routineHabit,
     ),
-    FamilyPriority.communication => const SuggestedPlan(
-      'Explorá maneras de acompañar las preferencias y necesidades.',
-      '¿Cómo puede comunicar lo que necesita?',
-      'Pedir y elegir',
-      'Anotar una forma de comunicación observada',
+    FamilyPriority.communication => SuggestedPlan(
+      l10n.communicationReason,
+      l10n.communicationCourse,
+      l10n.communicationTool,
+      l10n.communicationHabit,
     ),
-    FamilyPriority.difficultMoments => const SuggestedPlan(
-      'Observá qué ocurre antes, durante y después de una situación.',
-      '¿Qué puedo observar en un momento difícil?',
-      'Pedir una pausa',
-      'Registrar una situación cotidiana en el diario',
+    FamilyPriority.difficultMoments => SuggestedPlan(
+      l10n.difficultReason,
+      l10n.difficultCourse,
+      l10n.difficultTool,
+      l10n.difficultHabit,
     ),
-    FamilyPriority.sleep => const SuggestedPlan(
-      'Prepará apoyos visuales para los momentos de descanso y comida.',
-      '¿Cómo acompaño un cambio de actividad?',
-      'Prepararnos para dormir',
-      'Anotar cómo fue la rutina de descanso',
+    FamilyPriority.sleep => SuggestedPlan(
+      l10n.sleepReason,
+      l10n.sleepCourse,
+      l10n.sleepTool,
+      l10n.sleepHabit,
     ),
-    null => const SuggestedPlan(
-      'Podés empezar con estas ideas generales y ajustar tu prioridad después.',
-      'Primeros pasos para comprender el autismo',
-      'Una rutina sencilla en casa',
-      'Anotar una observación en el diario',
+    null => SuggestedPlan(
+      l10n.generalReason,
+      l10n.generalCourse,
+      l10n.generalTool,
+      l10n.observeHabit,
     ),
   };
 }
