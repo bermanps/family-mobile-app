@@ -1,0 +1,194 @@
+{
+  "@@locale": "es",
+  "welcomeTitle": "Aprendamos juntos, acompañemos en casa",
+  "welcomeBody": "Encuentra orientación sobre el autismo, ideas para practicar y apoyos para compartir los momentos cotidianos en familia.",
+  "learnTitle": "Comprende y aprende",
+  "learnDetail": "Lecciones breves y recursos para resolver tus dudas.",
+  "toolsTitle": "Apoyos para usar en casa",
+  "toolsDetail": "Organiza rutinas con imágenes y registra lo que observas.",
+  "routeTitle": "Tu ruta de acompañamiento",
+  "routeDetail": "Encuentra un primer paso según las necesidades de tu familia.",
+  "start": "Comenzar mi recorrido",
+  "existingAccount": "Ya soy parte de AILN Familias",
+  "next": "Continuar",
+  "skip": "Prefiero responder después",
+  "roleQuestion": "¿Quién acompaña al niño en casa?",
+  "roleDescription": "Conocer tu rol nos ayuda a orientar las actividades.",
+  "parent": "Mamá o papá",
+  "relative": "Otro familiar",
+  "relativeDetail": "Abuelos, tíos u otros familiares",
+  "caregiver": "Cuidador o cuidadora",
+  "caregiverDetail": "Persona que participa en su cuidado cotidiano",
+  "childHeading": "Conozcamos un poco a tu hijo o hija",
+  "childDescription": "Estos datos nos permiten sugerirte recursos acordes a su edad. Puedes usar un apodo.",
+  "nickname": "¿Cómo le dicen en casa?",
+  "nicknameHint": "Ej.: Tomi",
+  "age": "Edad",
+  "underThree": "Menos de 3 años",
+  "threeFive": "3 a 5 años",
+  "sixEleven": "6 a 11 años",
+  "twelvePlus": "12 años o más",
+  "priorityHeading": "¿En qué necesita apoyo tu familia hoy?",
+  "priorityDescription": "Elige una prioridad para comenzar. Puedes volver atrás y cambiarla.",
+  "planHeading": "Ya tenemos un camino para tu familia",
+  "course": "Curso recomendado",
+  "tool": "Primera herramienta",
+  "habit": "Hábito semanal",
+  "createAccount": "Crear mi cuenta gratis",
+  "nextStep": "Tu siguiente paso",
+  "homePlan": "Este es el plan que preparamos para tu familia.",
+  "everyday": "Para tu día a día",
+  "homeNotice": "Llegaste a Inicio. El contenido completo se incorporará en las siguientes etapas.",
+  "existingNotice": "El acceso a cuentas existentes estará disponible cuando se conecte el servicio de cuentas.",
+  "trial": "Versión de prueba",
+  "backWelcome": "Volver a bienvenida",
+  "back": "Volver",
+  "saveError": "No pudimos guardar tus respuestas. Intenta nuevamente.",
+  "terms": "Términos provisionales",
+  "understood": "Entendido",
+  "registerHeading": "Crea tu cuenta gratis",
+  "registerDescription": "Un espacio para acompañar a tu familia y continuar con tu plan.",
+  "registerNotice": "Usa datos de ejemplo. El registro y el correo son simulados.",
+  "name": "Tu nombre",
+  "nameHint": "Ej.: Sofía",
+  "nameError": "Ingresa tu nombre.",
+  "email": "Correo electrónico",
+  "emailHint": "nombre@ejemplo.com",
+  "emailRequired": "Ingresa tu correo electrónico.",
+  "emailInvalid": "Ingresa un correo válido, por ejemplo nombre@ejemplo.com.",
+  "password": "Contraseña",
+  "passwordHint": "Al menos 8 caracteres",
+  "showPassword": "Mostrar contraseña",
+  "hidePassword": "Ocultar contraseña",
+  "passwordRequired": "Elige una contraseña.",
+  "passwordShort": "La contraseña debe tener al menos 8 caracteres.",
+  "adultConsent": "Confirmo que soy una persona adulta.",
+  "adultError": "Confirma que eres una persona adulta.",
+  "termsConsent": "Acepto los términos de uso.",
+  "termsError": "Acepta los términos para continuar.",
+  "readTerms": "Leer términos provisionales",
+  "verifyHeading": "Verifica tu correo",
+  "verifyDescription": "Ingresa el código de 6 dígitos para el correo:",
+  "editEmail": "Corregir correo",
+  "verifyNotice": "No se envió ningún correo. Usa el código de ejemplo que aparece abajo.",
+  "exampleCode": "Código de ejemplo",
+  "verificationCode": "Código de verificación",
+  "codeHint": "6 dígitos",
+  "codeRequired": "Ingresa los 6 dígitos.",
+  "codeIncorrect": "El código es incorrecto. Revisa el ejemplo e intenta otra vez.",
+  "verify": "Verificar código",
+  "autismPriority": "Comprender el autismo",
+  "autismDetail": "Conocer el diagnóstico y los apoyos",
+  "routinePriority": "Organizar rutinas y cambios",
+  "routineDetail": "Preparar las actividades de todos los días",
+  "communicationPriority": "Acompañar la comunicación",
+  "communicationDetail": "Expresar necesidades y preferencias",
+  "difficultPriority": "Acompañar momentos difíciles",
+  "difficultDetail": "Entender el malestar y brindarle apoyo",
+  "sleepPriority": "Descanso y alimentación",
+  "sleepDetail": "Anticipar el descanso y la hora de comer",
+  "autismReason": "Comprende el autismo y qué apoyos pueden acompañar a tu hijo.",
+  "autismCourse": "¿Qué es el autismo?",
+  "outing": "Prepararnos para salir",
+  "observeHabit": "Anotar una observación en el diario",
+  "routineReason": "Usa imágenes para anticipar las actividades cotidianas.",
+  "routineCourse": "Elegir una imagen que se entienda",
+  "routineHabit": "Anotar qué rutina funcionó esta semana",
+  "communicationReason": "Explora maneras de acompañar las preferencias y necesidades.",
+  "communicationCourse": "¿Cómo puede comunicar lo que necesita?",
+  "communicationTool": "Pedir y elegir",
+  "communicationHabit": "Anotar una forma de comunicación observada",
+  "difficultReason": "Observa qué ocurre antes, durante y después de una situación.",
+  "difficultCourse": "¿Qué puedo observar en un momento difícil?",
+  "difficultTool": "Pedir una pausa",
+  "difficultHabit": "Registrar una situación cotidiana en el diario",
+  "sleepReason": "Prepara apoyos visuales para los momentos de descanso y comida.",
+  "sleepCourse": "¿Cómo acompaño un cambio de actividad?",
+  "sleepTool": "Prepararnos para dormir",
+  "sleepHabit": "Anotar cómo fue la rutina de descanso",
+  "generalReason": "Puedes empezar con estas ideas generales y ajustar tu prioridad después.",
+  "generalCourse": "Primeros pasos para comprender el autismo",
+  "generalTool": "Una rutina sencilla en casa",
+  "questionProgress": "{number} de 3",
+  "@questionProgress": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "questionProgressLabel": "Progreso de preguntas, {number} de 3",
+  "@questionProgressLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "personalPlan": "Estas ideas se adaptan a lo que nos contaste sobre {nickname}. {reason}",
+  "@personalPlan": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "greeting": "Hola, {name}",
+  "@greeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "family": "familia",
+  "homePersonalPlan": "Este es el plan que preparamos para acompañar a {nickname}.",
+  "@homePersonalPlan": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "language": "Idioma",
+  "termsBody": "Esta versión permite conocer el recorrido de AILN Familias con datos de ejemplo. El registro es una simulación y todavía no se crean cuentas ni se envían correos. Los términos definitivos estarán disponibles antes de habilitar el servicio. Usa información ficticia para realizar esta prueba.",
+  "loginHeading": "Inicia sesión",
+  "loginDescription": "Continúa acompañando a tu familia.",
+  "loginButton": "Entrar",
+  "forgotPassword": "¿Olvidaste tu contraseña?",
+  "demoLogin": "Cuenta de ejemplo: sofia@example.test · Contraseña: Familias2026!",
+  "resetHeading": "Recupera tu contraseña",
+  "resetDescription": "Escribe tu correo para solicitar un código de recuperación.",
+  "sendReset": "Solicitar código",
+  "resetCodeHeading": "Crea una nueva contraseña",
+  "resetCodeDescription": "Si existe una cuenta con ese correo, recibirás un código de 6 dígitos. El código vence en 15 minutos.",
+  "demoReset": "Recuperación simulada. Código de ejemplo: 123456.",
+  "newPassword": "Nueva contraseña",
+  "confirmPassword": "Confirmar contraseña",
+  "passwordMismatch": "Las contraseñas no coinciden.",
+  "passwordLong": "La contraseña debe tener como máximo 128 caracteres.",
+  "changePassword": "Cambiar contraseña",
+  "newCode": "Solicitar otro código",
+  "resetSuccess": "Contraseña actualizada",
+  "resetSuccessDescription": "Ya puedes acceder con tu nueva contraseña.",
+  "invalidCredentials": "Correo o contraseña incorrectos.",
+  "weakPassword": "Elige otra contraseña menos común.",
+  "expiredCode": "El código venció o ya no es válido. Solicita otro.",
+  "retryLater": "Demasiados intentos. Espera {seconds} segundos antes de reintentar.",
+  "accountNetworkError": "No pudimos completar la solicitud. Comprueba tu conexión e inténtalo de nuevo.",
+  "accountValidationError": "Revisa los datos indicados y vuelve a intentar.",
+  "accountBusy": "El servicio está ocupado. Intenta nuevamente en unos minutos.",
+  "signOut": "Cerrar sesión",
+  "backLogin": "Volver a iniciar sesión",
+  "sessionExpired": "Tu sesión terminó. Inicia sesión nuevamente.",
+  "@retryLater": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  }
+}

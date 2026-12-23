@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
+
 const exampleVerificationCode = '123456';
 
 /// The account form is a local demonstration. Its fields deliberately live
@@ -43,7 +45,7 @@ class TrialNotice extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Versión de prueba',
+                AppLocalizations.of(context)!.trial,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
@@ -72,6 +74,7 @@ class RegistrationPage extends StatefulWidget {
 }
 
 class _RegistrationPageState extends State<RegistrationPage> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final formKey = GlobalKey<FormState>();
   bool hidePassword = true;
 
@@ -84,19 +87,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Términos provisionales'),
-        content: const SingleChildScrollView(
-          child: Text(
-            'Esta versión permite conocer el recorrido de AILN Familias con datos de ejemplo. '
-            'El registro es una simulación y todavía no se crean cuentas ni se envían correos. '
-            'Los términos definitivos estarán disponibles antes de habilitar el servicio. '
-            'Usá información ficticia para realizar esta prueba.',
-          ),
-        ),
+        title: Text(l10n.terms),
+        content: SingleChildScrollView(child: Text(l10n.termsBody)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
+            child: Text(l10n.understood),
           ),
         ],
       ),
@@ -112,51 +108,47 @@ class _RegistrationPageState extends State<RegistrationPage> {
         Align(alignment: Alignment.centerLeft, child: widget.backButton),
         const SizedBox(height: 20),
         Text(
-          'Creá tu cuenta gratis',
+          l10n.registerHeading,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 10),
         Text(
-          'Un espacio para acompañar a tu familia y continuar con tu plan.',
+          l10n.registerDescription,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 16),
-        const TrialNotice(
-          message:
-              'Usá datos de ejemplo. El registro y el correo son simulados.',
-        ),
+        TrialNotice(message: l10n.registerNotice),
         const SizedBox(height: 20),
         AccountField(
-          label: 'Tu nombre',
+          label: l10n.name,
           controller: widget.draft.name,
-          hint: 'Ej.: Sofía',
+          hint: l10n.nameHint,
           textCapitalization: TextCapitalization.words,
-          validator: (value) => value == null || value.trim().isEmpty
-              ? 'Ingresá tu nombre.'
-              : null,
+          validator: (value) =>
+              value == null || value.trim().isEmpty ? l10n.nameError : null,
         ),
         AccountField(
-          label: 'Correo electrónico',
+          label: l10n.email,
           controller: widget.draft.email,
-          hint: 'nombre@ejemplo.com',
+          hint: l10n.emailHint,
           keyboardType: TextInputType.emailAddress,
           validator: (value) {
             final email = value?.trim() ?? '';
-            if (email.isEmpty) return 'Ingresá tu correo electrónico.';
+            if (email.isEmpty) return l10n.emailRequired;
             if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-              return 'Ingresá un correo válido, por ejemplo nombre@ejemplo.com.';
+              return l10n.emailInvalid;
             }
             return null;
           },
         ),
         AccountField(
-          label: 'Contraseña',
+          label: l10n.password,
           controller: widget.draft.password,
-          hint: 'Al menos 8 caracteres',
+          hint: l10n.passwordHint,
           obscureText: hidePassword,
           textInputAction: TextInputAction.done,
           suffixIcon: IconButton(
-            tooltip: hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
+            tooltip: hidePassword ? l10n.showPassword : l10n.hidePassword,
             onPressed: () => setState(() => hidePassword = !hidePassword),
             icon: Icon(
               hidePassword
@@ -165,24 +157,24 @@ class _RegistrationPageState extends State<RegistrationPage> {
             ),
           ),
           validator: (value) {
-            if (value == null || value.isEmpty) return 'Elegí una contraseña.';
+            if (value == null || value.isEmpty) return l10n.passwordRequired;
             if (value.length < 8) {
-              return 'La contraseña debe tener al menos 8 caracteres.';
+              return l10n.passwordShort;
             }
             return null;
           },
         ),
         ConsentField(
-          label: 'Confirmo que soy una persona adulta.',
+          label: l10n.adultConsent,
           value: widget.draft.isAdult,
           onChanged: (value) => widget.draft.isAdult = value,
-          error: 'Confirmá que sos una persona adulta.',
+          error: l10n.adultError,
         ),
         ConsentField(
-          label: 'Acepto los términos de uso.',
+          label: l10n.termsConsent,
           value: widget.draft.acceptsTerms,
           onChanged: (value) => widget.draft.acceptsTerms = value,
-          error: 'Aceptá los términos para continuar.',
+          error: l10n.termsError,
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -192,11 +184,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-            child: const Text('Leer términos provisionales'),
+            child: Text(l10n.readTerms),
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: submit, child: const Text('Continuar')),
+        FilledButton(onPressed: submit, child: Text(l10n.next)),
       ],
     ),
   );
@@ -323,6 +315,7 @@ class VerificationPage extends StatefulWidget {
 }
 
 class _VerificationPageState extends State<VerificationPage> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final formKey = GlobalKey<FormState>();
   final code = TextEditingController();
 
@@ -357,12 +350,12 @@ class _VerificationPageState extends State<VerificationPage> {
         ),
         const SizedBox(height: 20),
         Text(
-          'Verificá tu correo',
+          l10n.verifyHeading,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 10),
         Text(
-          'Ingresá el código de 6 dígitos para el correo:',
+          l10n.verifyDescription,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 6),
@@ -372,13 +365,11 @@ class _VerificationPageState extends State<VerificationPage> {
           child: TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: widget.onEditEmail,
-            child: const Text('Corregir correo'),
+            child: Text(l10n.editEmail),
           ),
         ),
         const SizedBox(height: 12),
-        const TrialNotice(
-          message: 'No se envió ningún correo. Usá el código de ejemplo que aparece abajo.',
-        ),
+        TrialNotice(message: l10n.verifyNotice),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
@@ -390,7 +381,7 @@ class _VerificationPageState extends State<VerificationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Código de ejemplo'),
+              Text(l10n.exampleCode),
               const SizedBox(height: 6),
               Text(
                 exampleVerificationCode,
@@ -401,19 +392,19 @@ class _VerificationPageState extends State<VerificationPage> {
         ),
         const SizedBox(height: 20),
         AccountField(
-          label: 'Código de verificación',
+          label: l10n.verificationCode,
           controller: code,
-          hint: '6 dígitos',
+          hint: l10n.codeHint,
           keyboardType: TextInputType.number,
           maxLength: 6,
           textInputAction: TextInputAction.done,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           validator: (value) {
             if (value == null || value.length != 6) {
-              return 'Ingresá los 6 dígitos.';
+              return l10n.codeRequired;
             }
             if (value != exampleVerificationCode) {
-              return 'El código es incorrecto. Revisá el ejemplo e intentá otra vez.';
+              return l10n.codeIncorrect;
             }
             return null;
           },
@@ -423,7 +414,7 @@ class _VerificationPageState extends State<VerificationPage> {
           onPressed: () {
             if (formKey.currentState!.validate()) widget.onVerified();
           },
-          child: const Text('Verificar código'),
+          child: Text(l10n.verify),
         ),
       ],
     ),

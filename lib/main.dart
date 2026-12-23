@@ -1,10 +1,16 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account/account_flow.dart';
+import 'account/account_service.dart';
+import 'account/existing_account_page.dart';
 import 'onboarding/family_draft.dart';
+import 'onboarding/onboarding_state.dart';
+import 'l10n/generated/app_localizations.dart';
 
 const brandBlue = Color(0xFF12386E);
 const ink = Color(0xFF172D4B);
@@ -24,12 +30,63 @@ class FamiliasApp extends StatelessWidget {
   final DraftStore store;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [draftStoreProvider.overrideWithValue(store)],
+    child: const _FamiliasRouterApp(),
+  );
+}
+
+extension FlowLocation on FlowStep {
+  String get path => switch (this) {
+    FlowStep.welcome => '/',
+    FlowStep.role => '/onboarding/role',
+    FlowStep.child => '/onboarding/child',
+    FlowStep.priority => '/onboarding/priority',
+    FlowStep.plan => '/onboarding/plan',
+    FlowStep.createAccount => '/account/register',
+    FlowStep.verification => '/account/verify',
+    FlowStep.home => '/home',
+    FlowStep.existingAccount => '/account/login',
+    FlowStep.recoveryRequest => '/account/recovery',
+    FlowStep.recoveryConfirm => '/account/recovery/confirm',
+    FlowStep.recoverySuccess => '/account/recovery/success',
+  };
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = GoRouter(
+    initialLocation: ref.read(familyDraftProvider).step.path,
+    redirect: (context, state) {
+      final allowed = ref.read(familyDraftProvider).step.path;
+      return state.uri.path == allowed ? null : allowed;
+    },
+    routes: [
+      for (final step in FlowStep.values)
+        GoRoute(
+          path: step.path,
+          pageBuilder: (context, state) => NoTransitionPage<void>(
+            // The flow keeps its in-memory controllers when a route changes.
+            key: const ValueKey('family-flow'),
+            child: OnboardingScreen(step: step),
+          ),
+        ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class _FamiliasRouterApp extends ConsumerWidget {
+  const _FamiliasRouterApp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
+    routerConfig: ref.watch(routerProvider),
     title: 'AILN Familias',
     debugShowCheckedModeBanner: false,
-    locale: const Locale('es'),
-    supportedLocales: const [Locale('es')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    locale: ref.watch(localeProvider),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: brandBlue)
           .copyWith(primary: brandBlue),
@@ -68,29 +125,45 @@ class FamiliasApp extends StatelessWidget {
         ),
       ),
     ),
-    home: OnboardingScreen(store: store),
   );
 }
 
-class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.store});
-  final DraftStore store;
+class OnboardingScreen extends ConsumerStatefulWidget {
+  const OnboardingScreen({super.key, required this.step});
+  final FlowStep step;
+
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  late FamilyDraft draft;
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
+  FamilyDraft get draft => ref.read(familyDraftProvider);
   late TextEditingController nickname;
   final registration = RegistrationDraft();
+  AccountIdentity? signedIn;
+  bool restoring = false;
   final scroll = ScrollController();
-  Future<void> lastSave = Future.value();
 
   @override
   void initState() {
     super.initState();
-    draft = widget.store.load();
+
     nickname = TextEditingController(text: draft.nickname);
+    final service = ref.read(accountServiceProvider);
+    if (!service.isDemo) {
+      restoring = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          final identity = await service.restore();
+          if (mounted && identity != null) enterAccount(identity);
+        } catch (_) {
+          if (mounted) go(FlowStep.existingAccount);
+        } finally {
+          if (mounted) setState(() => restoring = false);
+        }
+      });
+    }
   }
 
   @override
@@ -101,35 +174,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void update(FamilyDraft next) {
-    setState(() => draft = next);
-    lastSave = lastSave
-        .catchError((Object _) {})
-        .then((_) => widget.store.save(next));
+  void update(FamilyDraft next, {FlowStep? resumeStep}) {
     unawaited(
-      lastSave.catchError((Object error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'No pudimos guardar tus respuestas. Intentá nuevamente.',
-              ),
-            ),
-          );
-        }
-      }),
+      ref
+          .read(familyDraftProvider.notifier)
+          .update(next, resumeStep: resumeStep)
+          .catchError((Object error) {
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(l10n.saveError)));
+            }
+          }),
     );
   }
 
-  void go(FlowStep step, {FamilyDraft? next}) {
+  void go(FlowStep step, {FamilyDraft? next, FlowStep? resumeStep}) {
     FocusScope.of(context).unfocus();
-    update((next ?? draft).copyWith(step: step));
+    update((next ?? draft).copyWith(step: step), resumeStep: resumeStep);
     if (scroll.hasClients) scroll.jumpTo(0);
+    context.go(step.path);
+  }
+
+  void enterAccount(AccountIdentity identity) {
+    signedIn = identity;
+    registration.password.clear();
+    nickname.clear();
+    go(
+      FlowStep.home,
+      next: const FamilyDraft(),
+      resumeStep: FlowStep.existingAccount,
+    );
   }
 
   void back() {
-    if (draft.step == FlowStep.home) return;
-    final previous = switch (draft.step) {
+    if (widget.step == FlowStep.home) return;
+    final previous = switch (widget.step) {
       FlowStep.welcome => FlowStep.welcome,
       FlowStep.role || FlowStep.existingAccount => FlowStep.welcome,
       FlowStep.child => FlowStep.role,
@@ -137,49 +216,62 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       FlowStep.plan => FlowStep.priority,
       FlowStep.createAccount => FlowStep.plan,
       FlowStep.verification => FlowStep.createAccount,
+      FlowStep.recoveryRequest ||
+      FlowStep.recoverySuccess => FlowStep.existingAccount,
+      FlowStep.recoveryConfirm => FlowStep.recoveryRequest,
       FlowStep.home => FlowStep.home,
     };
     go(previous);
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: draft.step == FlowStep.welcome || draft.step == FlowStep.home,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) back();
-    },
-    child: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                controller: scroll,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (constraints.maxHeight - 42)
-                        .clamp(0, double.infinity)
-                        .toDouble(),
+  Widget build(BuildContext context) {
+    ref.watch(familyDraftProvider);
+    if (restoring) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return PopScope(
+      canPop: widget.step == FlowStep.welcome || widget.step == FlowStep.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  controller: scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 42)
+                          .clamp(0, double.infinity)
+                          .toDouble(),
+                    ),
+                    child: switch (widget.step) {
+                      FlowStep.createAccount ||
+                      FlowStep.verification ||
+                      FlowStep.existingAccount ||
+                      FlowStep.recoveryRequest ||
+                      FlowStep.recoveryConfirm ||
+                      FlowStep.recoverySuccess => stepPage(),
+                      _ => IntrinsicHeight(child: stepPage()),
+                    },
                   ),
-                  child: switch (draft.step) {
-                    FlowStep.createAccount ||
-                    FlowStep.verification => stepPage(),
-                    _ => IntrinsicHeight(child: stepPage()),
-                  },
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget stepPage() => switch (draft.step) {
+  Widget stepPage() => switch (widget.step) {
     FlowStep.welcome => welcome(),
     FlowStep.role => rolePage(),
     FlowStep.child => childPage(),
@@ -200,7 +292,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
     ),
     FlowStep.home => homePage(),
-    FlowStep.existingAccount => existingAccountPage(),
+    FlowStep.existingAccount ||
+    FlowStep.recoveryRequest ||
+    FlowStep.recoveryConfirm ||
+    FlowStep.recoverySuccess => ExistingAccountPage(
+      step: widget.step,
+      backButton: BackControl(onPressed: back),
+      onGo: (step) => go(step),
+      onLogin: enterAccount,
+    ),
   };
 
   Widget title(String text) =>
@@ -211,49 +311,84 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget welcome() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Image.asset(
-          'assets/logo.png',
-          width: 224,
-          fit: BoxFit.contain,
-          semanticLabel: 'Autismo International Learning Network',
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                'assets/logo.png',
+                width: 210,
+                fit: BoxFit.contain,
+                semanticLabel: 'Autismo International Learning Network',
+              ),
+            ),
+          ),
+          PopupMenuButton<Locale>(
+            tooltip: l10n.language,
+            icon: const Icon(Icons.language, color: Color(0xFF0F3B7D)),
+            onSelected: (value) =>
+                unawaited(ref.read(localeProvider.notifier).change(value)),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: Locale('es'), child: Text('Español')),
+              PopupMenuItem(value: Locale('en'), child: Text('English')),
+              PopupMenuItem(
+                value: Locale('pt', 'BR'),
+                child: Text('Português (Brasil)'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      const BrandStripe(flushEdges: true),
+      const SizedBox(height: 24),
+      Text(
+        l10n.welcomeTitle,
+        style: Theme.of(context).textTheme.headlineMedium
+            ?.copyWith(color: const Color(0xFF0F3B7D), height: 1.16),
+      ),
+      const SizedBox(height: 16),
+      Text(
+        l10n.welcomeBody,
+        style: const TextStyle(
+          color: Color(0xFF566173),
+          fontSize: 15,
+          height: 1.5,
         ),
       ),
-      const SizedBox(height: 20),
-      const BrandStripe(),
-      const SizedBox(height: 24),
-      title('Aprendamos juntos, acompañemos en casa'),
-      const SizedBox(height: 16),
-      body(
-        'Encontrá orientación sobre el autismo, ideas para practicar y apoyos para compartir los momentos cotidianos en familia.',
-      ),
       const SizedBox(height: 22),
-      const Benefit(
-        icon: 'book',
-        title: 'Comprendé y aprendé',
-        detail: 'Lecciones breves y recursos para resolver tus dudas.',
-      ),
-      const Benefit(
+      Benefit(icon: 'book', title: l10n.learnTitle, detail: l10n.learnDetail),
+      Benefit(
         icon: 'calendar',
-        title: 'Apoyos para usar en casa',
-        detail: 'Organizá rutinas con imágenes y registrá lo que observás.',
+        title: l10n.toolsTitle,
+        detail: l10n.toolsDetail,
       ),
-      const Benefit(
-        icon: 'family',
-        title: 'Tu ruta de acompañamiento',
-        detail: 'Encontrá un primer paso según las necesidades de tu familia.',
-      ),
+      Benefit(icon: 'family', title: l10n.routeTitle, detail: l10n.routeDetail),
       const Spacer(),
-      const SizedBox(height: 24),
+      const SizedBox(height: 20),
       FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF0F3B7D),
+          minimumSize: const Size.fromHeight(44),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
         onPressed: () => go(FlowStep.role),
-        child: const Text('Comenzar'),
+        child: Text(l10n.start, textAlign: TextAlign.center),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 12),
       TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF0F3B7D),
+          minimumSize: const Size.fromHeight(44),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
         onPressed: () => go(FlowStep.existingAccount),
-        child: const Text('Ya tengo cuenta'),
+        child: Text(l10n.existingAccount, textAlign: TextAlign.center),
       ),
     ],
   );
@@ -274,7 +409,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Semantics(
-              label: 'Progreso de preguntas, $number de 3',
+              label: l10n.questionProgressLabel(number),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -288,7 +423,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(width: 12),
           Text(
-            '$number de 3',
+            l10n.questionProgress(number),
             style: const TextStyle(color: muted, fontWeight: FontWeight.w700),
           ),
         ],
@@ -301,34 +436,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ...options,
       const Spacer(),
       const SizedBox(height: 24),
-      FilledButton(onPressed: next, child: const Text('Continuar')),
+      FilledButton(onPressed: next, child: Text(l10n.next)),
       const SizedBox(height: 6),
-      TextButton(
-        onPressed: skip,
-        child: const Text('Prefiero responder después'),
-      ),
+      TextButton(onPressed: skip, child: Text(l10n.skip)),
     ],
   );
 
   Widget rolePage() => question(
     number: 1,
-    heading: '¿Quién acompaña al niño en casa?',
-    description: 'Conocer tu rol nos ayuda a orientar las actividades.',
+    heading: l10n.roleQuestion,
+    description: l10n.roleDescription,
     options: [
-      for (final (label, detail) in const [
-        ('Mamá o papá', ''),
-        ('Otro familiar', 'Abuelos, tíos u otros familiares'),
-        (
-          'Cuidador o cuidadora',
-          'Persona que participa en su cuidado cotidiano',
-        ),
+      for (final (code, label, detail) in [
+        ('parent', l10n.parent, ''),
+        ('relative', l10n.relative, l10n.relativeDetail),
+        ('caregiver', l10n.caregiver, l10n.caregiverDetail),
       ])
         ChoiceCard(
           title: label,
           detail: detail,
           icon: 'family',
-          selected: draft.role == label,
-          onTap: () => update(draft.copyWith(role: label)),
+          selected: draft.role == code,
+          onTap: () => update(draft.copyWith(role: code)),
         ),
     ],
     next: () => go(FlowStep.child),
@@ -337,13 +466,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget childPage() => question(
     number: 2,
-    heading: 'Conozcamos un poco a tu hijo o hija',
-    description: 'Estos datos nos permiten sugerirte recursos acordes a su edad. Podés usar un apodo.',
+    heading: l10n.childHeading,
+    description: l10n.childDescription,
     options: [
-      Text(
-        '¿Cómo le dicen en casa?',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      Text(l10n.nickname, style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
       TextField(
         controller: nickname,
@@ -352,7 +478,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         maxLength: 40,
         onChanged: (value) => update(draft.copyWith(nickname: value)),
         decoration: InputDecoration(
-          hintText: 'Ej.: Tomi',
+          hintText: l10n.nicknameHint,
           counterText: '',
           filled: true,
           fillColor: background,
@@ -363,18 +489,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
       const SizedBox(height: 20),
-      Text('Edad', style: Theme.of(context).textTheme.titleMedium),
+      Text(l10n.age, style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
-      for (final age in const [
-        'Menos de 3 años',
-        '3 a 5 años',
-        '6 a 11 años',
-        '12 años o más',
+      for (final (code, age) in [
+        ('under-3', l10n.underThree),
+        ('3-5', l10n.threeFive),
+        ('6-11', l10n.sixEleven),
+        ('12+', l10n.twelvePlus),
       ])
         ChoiceCard(
           title: age,
-          selected: draft.age == age,
-          onTap: () => update(draft.copyWith(age: age)),
+          selected: draft.age == code,
+          onTap: () => update(draft.copyWith(age: code)),
         ),
     ],
     next: () => go(
@@ -389,11 +515,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget priorityPage() => question(
     number: 3,
-    heading: '¿En qué necesita apoyo tu familia hoy?',
-    description:
-        'Elegí una prioridad para comenzar. Podés volver atrás y cambiarla.',
+    heading: l10n.priorityHeading,
+    description: l10n.priorityDescription,
     options: [
-      for (final option in priorities)
+      for (final option in priorities(l10n))
         ChoiceCard(
           title: option.title,
           detail: option.subtitle,
@@ -407,7 +532,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   );
 
   Widget planPage() {
-    final plan = SuggestedPlan.forPriority(draft.priority);
+    final plan = SuggestedPlan.forPriority(draft.priority, l10n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -427,26 +552,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 20),
         const BrandStripe(),
         const SizedBox(height: 24),
-        title('Ya tenemos un camino para tu familia'),
+        title(l10n.planHeading),
         const SizedBox(height: 12),
         body(
           draft.nickname.isEmpty
               ? plan.reason
-              : 'Estas ideas se adaptan a lo que nos contaste sobre ${draft.nickname}. ${plan.reason}',
+              : l10n.personalPlan(draft.nickname, plan.reason),
         ),
         const SizedBox(height: 20),
         PlanCard(
-          number: '1 · Curso recomendado',
+          number: '1 · ${l10n.course}',
           title: plan.course,
           icon: 'book',
         ),
         PlanCard(
-          number: '2 · Primera herramienta',
+          number: '2 · ${l10n.tool}',
           title: plan.tool,
           icon: 'calendar',
         ),
         PlanCard(
-          number: '3 · Hábito semanal',
+          number: '3 · ${l10n.habit}',
           title: plan.habit,
           icon: 'observe',
         ),
@@ -454,15 +579,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: () => go(FlowStep.createAccount),
-          child: const Text('Crear mi cuenta gratis'),
+          child: Text(l10n.createAccount),
         ),
       ],
     );
   }
 
   Widget homePage() {
-    final plan = SuggestedPlan.forPriority(draft.priority);
-    final name = registration.name.text.trim();
+    final plan = SuggestedPlan.forPriority(draft.priority, l10n);
+    final name = signedIn?.name ?? registration.name.text.trim();
+    final avatar = CircleAvatar(
+      backgroundColor: const Color(0xFFE2EFFB),
+      foregroundColor: brandBlue,
+      child: Text(name.isEmpty ? 'F' : name.characters.first.toUpperCase()),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -476,29 +606,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
             const SizedBox(width: 14),
-            CircleAvatar(
-              backgroundColor: const Color(0xFFE2EFFB),
-              foregroundColor: brandBlue,
-              child: Text(
-                name.isEmpty ? 'F' : name.characters.first.toUpperCase(),
+            if (signedIn == null)
+              avatar
+            else
+              PopupMenuButton<String>(
+                tooltip: l10n.signOut,
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'logout', child: Text(l10n.signOut)),
+                ],
+                onSelected: (_) async {
+                  try {
+                    await ref.read(accountServiceProvider).logout();
+                    if (!mounted) return;
+                    signedIn = null;
+                    go(FlowStep.welcome, next: const FamilyDraft());
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.accountNetworkError)),
+                      );
+                    }
+                  }
+                },
+                child: avatar,
               ),
-            ),
           ],
         ),
         const SizedBox(height: 18),
         const BrandStripe(),
         const SizedBox(height: 24),
         Text(
-          'Hola, ${name.isEmpty ? 'familia' : name}',
+          l10n.greeting(name.isEmpty ? l10n.family : name),
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 6),
-        title('Tu siguiente paso'),
+        title(l10n.nextStep),
         const SizedBox(height: 12),
         body(
           draft.nickname.isEmpty
-              ? 'Este es el plan que preparamos para tu familia.'
-              : 'Este es el plan que preparamos para acompañar a ${draft.nickname}.',
+              ? l10n.homePlan
+              : l10n.homePersonalPlan(draft.nickname),
         ),
         const SizedBox(height: 20),
         Container(
@@ -514,8 +661,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Curso recomendado',
+                    Text(
+                      l10n.course,
                       style: TextStyle(
                         color: Color(0xFFBDE0FA),
                         fontWeight: FontWeight.w700,
@@ -545,63 +692,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        Text(
-          'Para tu día a día',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text(l10n.everyday, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-        PlanCard(
-          number: 'Primera herramienta',
-          title: plan.tool,
-          icon: 'calendar',
-        ),
-        PlanCard(number: 'Hábito semanal', title: plan.habit, icon: 'observe'),
+        PlanCard(number: l10n.tool, title: plan.tool, icon: 'calendar'),
+        PlanCard(number: l10n.habit, title: plan.habit, icon: 'observe'),
         const Spacer(),
         const SizedBox(height: 14),
-        const TrialNotice(
-          message: 'Llegaste a Inicio. El contenido completo se incorporará en las siguientes etapas.',
-        ),
+        TrialNotice(message: l10n.homeNotice),
       ],
     );
   }
-
-  Widget existingAccountPage() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: BackControl(onPressed: back),
-      ),
-      const SizedBox(height: 30),
-      const Align(
-        alignment: Alignment.centerLeft,
-        child: Pictogram('family', size: 72),
-      ),
-      const SizedBox(height: 20),
-      title('Ya tengo cuenta'),
-      const SizedBox(height: 12),
-      body(
-        'El acceso a cuentas existentes estará disponible cuando se conecte el servicio de cuentas.',
-      ),
-      const SizedBox(height: 20),
-      const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('Versión de prueba'),
-        ),
-      ),
-      const Spacer(),
-      FilledButton(onPressed: back, child: const Text('Volver a bienvenida')),
-    ],
-  );
 }
 
 class BrandStripe extends StatelessWidget {
-  const BrandStripe({super.key});
+  const BrandStripe({super.key, this.flushEdges = false});
+  final bool flushEdges;
   @override
   Widget build(BuildContext context) => Row(
+    spacing: flushEdges ? 6 : 0,
     children: [
-      for (final color in const [
+      for (final color in [
         green,
         Color(0xFF198FCF),
         Color(0xFFF4AC00),
@@ -610,7 +720,7 @@ class BrandStripe extends StatelessWidget {
         Expanded(
           child: Container(
             height: 6,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
+            margin: EdgeInsets.symmetric(horizontal: flushEdges ? 0 : 3),
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(4),
@@ -627,7 +737,7 @@ class BackControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton.filledTonal(
     onPressed: onPressed,
-    tooltip: 'Volver',
+    tooltip: AppLocalizations.of(context)!.back,
     icon: const Icon(Icons.arrow_back_rounded),
     style: IconButton.styleFrom(
       backgroundColor: background,
@@ -665,19 +775,26 @@ class Benefit extends StatelessWidget {
   final String icon, title, detail;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 15),
+    padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Pictogram(icon, size: 52),
-        const SizedBox(width: 14),
+        Pictogram(icon, size: 42),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text(detail),
+              Text(
+                detail,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: Color(0xFF566173),
+                ),
+              ),
             ],
           ),
         ),

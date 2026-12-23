@@ -1,9 +1,12 @@
 import 'dart:convert';
 
 import 'package:familias/main.dart';
+import 'package:familias/account/account_service.dart';
+import 'package:familias/l10n/generated/app_localizations_es.dart';
 import 'package:familias/onboarding/family_draft.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -23,14 +26,17 @@ void main() {
     'each priority maps to a different course and a general plan is available',
     () {
       final plans = FamilyPriority.values
-          .map(SuggestedPlan.forPriority)
+          .map(
+            (priority) =>
+                SuggestedPlan.forPriority(priority, AppLocalizationsEs()),
+          )
           .toList();
       expect(
         plans.map((p) => p.course).toSet().length,
         FamilyPriority.values.length,
       );
       expect(
-        SuggestedPlan.forPriority(null).course,
+        SuggestedPlan.forPriority(null, AppLocalizationsEs()).course,
         'Primeros pasos para comprender el autismo',
       );
     },
@@ -40,9 +46,9 @@ void main() {
     final store = await makeStore();
     const draft = FamilyDraft(
       step: FlowStep.priority,
-      role: 'Mamá o papá',
+      role: 'parent',
       nickname: 'Tomi',
-      age: '3 a 5 años',
+      age: '3-5',
       priority: FamilyPriority.routines,
     );
     await store.save(draft);
@@ -56,7 +62,7 @@ void main() {
       final store = await makeStore();
       await tester.pumpWidget(FamiliasApp(store: store));
       await tester.pumpAndSettle();
-      await tapText(tester, 'Comenzar');
+      await tapText(tester, 'Comenzar mi recorrido');
       await tapText(tester, 'Mamá o papá');
       await tapText(tester, 'Continuar');
       await tester.enterText(find.byType(TextField), 'Tomi');
@@ -66,8 +72,8 @@ void main() {
       await tapText(tester, 'Continuar');
       expect(find.text('Elegir una imagen que se entienda'), findsOneWidget);
       expect(store.load().nickname, 'Tomi');
-      expect(store.load().role, 'Mamá o papá');
-      expect(store.load().age, '3 a 5 años');
+      expect(store.load().role, 'parent');
+      expect(store.load().age, '3-5');
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Acompañar la comunicación');
@@ -83,7 +89,7 @@ void main() {
     final store = await makeStore();
     await tester.pumpWidget(FamiliasApp(store: store));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Comenzar');
+    await tapText(tester, 'Comenzar mi recorrido');
     for (var i = 0; i < 3; i++) {
       await tapText(tester, 'Prefiero responder después');
     }
@@ -102,7 +108,7 @@ void main() {
           const FamilyDraft(
             step: FlowStep.child,
             nickname: 'Tomi',
-            age: '3 a 5 años',
+            age: '3-5',
           ).toJson(),
         ),
       });
@@ -141,18 +147,21 @@ void main() {
       await tester.pumpWidget(FamiliasApp(store: store));
       await tester.pumpAndSettle();
       await tapText(tester, 'Continuar');
-      expect(find.text('Ingresá tu nombre.'), findsOneWidget);
-      expect(find.text('Ingresá tu correo electrónico.'), findsOneWidget);
-      expect(find.text('Elegí una contraseña.'), findsOneWidget);
-      expect(find.text('Confirmá que sos una persona adulta.'), findsOneWidget);
-      expect(find.text('Aceptá los términos para continuar.'), findsOneWidget);
+      expect(find.text('Ingresa tu nombre.'), findsOneWidget);
+      expect(find.text('Ingresa tu correo electrónico.'), findsOneWidget);
+      expect(find.text('Elige una contraseña.'), findsOneWidget);
+      expect(
+        find.text('Confirma que eres una persona adulta.'),
+        findsOneWidget,
+      );
+      expect(find.text('Acepta los términos para continuar.'), findsOneWidget);
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Sofía');
       await tester.enterText(fields.at(1), 'incorrecto');
       await tester.enterText(fields.at(2), '123');
       await tapText(tester, 'Continuar');
       expect(
-        find.text('Ingresá un correo válido, por ejemplo nombre@ejemplo.com.'),
+        find.text('Ingresa un correo válido, por ejemplo nombre@ejemplo.com.'),
         findsOneWidget,
       );
       expect(
@@ -168,7 +177,7 @@ void main() {
       await tapText(tester, 'Confirmo que soy una persona adulta.');
       await tapText(tester, 'Acepto los términos de uso.');
       await tapText(tester, 'Continuar');
-      expect(find.text('Verificá tu correo'), findsOneWidget);
+      expect(find.text('Verifica tu correo'), findsOneWidget);
       expect(find.text('sofia@example.test'), findsOneWidget);
     },
   );
@@ -204,7 +213,7 @@ void main() {
       await tapText(tester, 'Verificar código');
       expect(
         find.text(
-          'El código es incorrecto. Revisá el ejemplo e intentá otra vez.',
+          'El código es incorrecto. Revisa el ejemplo e intenta otra vez.',
         ),
         findsOneWidget,
       );
@@ -215,7 +224,7 @@ void main() {
       expect(find.text('Tu siguiente paso'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Creá tu cuenta gratis'), findsNothing);
+      expect(find.text('Crea tu cuenta gratis'), findsNothing);
       final saved = store.preferences.getString(DraftStore.key)!;
       expect(saved, isNot(contains('example123')));
       expect(saved, isNot(contains('nuevo@example.test')));
@@ -249,11 +258,200 @@ void main() {
       await tapText(tester, 'Confirmo que soy una persona adulta.');
       await tapText(tester, 'Acepto los términos de uso.');
       await tapText(tester, 'Continuar');
-      expect(find.text('Verificá tu correo'), findsOneWidget);
+      expect(find.text('Verifica tu correo'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField), '123456');
       await tapText(tester, 'Verificar código');
       expect(find.text('Hola, Sofia'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+  for (final (
+        language,
+        start,
+        next,
+        skip,
+        create,
+        adult,
+        terms,
+        verify,
+        greeting,
+        error,
+      )
+      in [
+        (
+          'en',
+          'Start my journey',
+          'Continue',
+          "I'd rather answer later",
+          'Create my free account',
+          'I confirm that I am an adult.',
+          'I accept the terms of use.',
+          'Verify code',
+          'Hello, Sofia',
+          'Enter your name.',
+        ),
+        (
+          'pt',
+          'Começar minha jornada',
+          'Continuar',
+          'Prefiro responder depois',
+          'Criar minha conta grátis',
+          'Confirmo que sou uma pessoa adulta.',
+          'Aceito os termos de uso.',
+          'Verificar código',
+          'Olá, Sofia',
+          'Digite seu nome.',
+        ),
+      ]) {
+    testWidgets('complete localized onboarding and registration in $language', (
+      tester,
+    ) async {
+      final store = await makeStore({'ailn.locale': language});
+      await tester.pumpWidget(FamiliasApp(store: store));
+      await tester.pumpAndSettle();
+      await tapText(tester, start);
+      for (var i = 0; i < 3; i++) {
+        await tapText(tester, skip);
+      }
+      await tapText(tester, create);
+      await tapText(tester, next);
+      expect(find.text(error), findsOneWidget);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Sofia');
+      await tester.enterText(fields.at(1), 'sofia@example.test');
+      await tester.enterText(fields.at(2), 'demo1234');
+      await tapText(tester, adult);
+      await tapText(tester, terms);
+      await tapText(tester, next);
+      await tester.enterText(find.byType(TextFormField), '123456');
+      await tapText(tester, verify);
+      expect(find.text(greeting), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets(
+    'router preserves the allowed step and rejects direct access to Home',
+    (tester) async {
+      final store = await makeStore();
+      await tester.pumpWidget(FamiliasApp(store: store));
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(OnboardingScreen)));
+      router.go('/home');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/');
+      await tapText(tester, 'Comenzar mi recorrido');
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/onboarding/role',
+      );
+      await tapText(tester, 'Mamá o papá');
+      await tapText(tester, 'Continuar');
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/onboarding/child',
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/onboarding/role',
+      );
+      expect(store.load().role, 'parent');
+      expect(tester.takeException(), isNull);
+    },
+  );
+  for (final (
+        language,
+        existing,
+        login,
+        forgot,
+        request,
+        change,
+        backLogin,
+        invalid,
+        wrongCode,
+        success,
+        greeting,
+      )
+      in [
+        (
+          'es',
+          'Ya soy parte de AILN Familias',
+          'Entrar',
+          '¿Olvidaste tu contraseña?',
+          'Solicitar código',
+          'Cambiar contraseña',
+          'Volver a iniciar sesión',
+          'Correo o contraseña incorrectos.',
+          'El código es incorrecto. Revisa el ejemplo e intenta otra vez.',
+          'Contraseña actualizada',
+          'Hola, Sofia',
+        ),
+        (
+          'en',
+          "I'm already part of AILN Families",
+          'Sign in',
+          'Forgot your password?',
+          'Request code',
+          'Change password',
+          'Back to sign in',
+          'Incorrect email or password.',
+          'The code is incorrect. Check the example and try again.',
+          'Password updated',
+          'Hello, Sofia',
+        ),
+        (
+          'pt',
+          'Já faço parte do AILN Famílias',
+          'Entrar',
+          'Esqueceu sua senha?',
+          'Solicitar código',
+          'Alterar senha',
+          'Voltar para entrar',
+          'E-mail ou senha incorretos.',
+          'O código está incorreto. Confira o exemplo e tente novamente.',
+          'Senha atualizada',
+          'Olá, Sofia',
+        ),
+      ]) {
+    testWidgets('existing account and recovery in $language', (tester) async {
+      final store = await makeStore({'ailn.locale': language});
+      await tester.pumpWidget(FamiliasApp(store: store));
+      await tester.pumpAndSettle();
+      Future<void> button(String label) async {
+        final finder = find.widgetWithText(FilledButton, label);
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tapText(tester, existing);
+      await tester.enterText(find.byType(TextFormField).at(0), demoEmail);
+      await tester.enterText(find.byType(TextFormField).at(1), 'incorrect123');
+      await button(login);
+      expect(find.text(invalid), findsOneWidget);
+      await tapText(tester, forgot);
+      expect(find.text(demoEmail), findsOneWidget);
+      await button(request);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), '654321');
+      await tester.enterText(fields.at(1), 'Nueva2026!');
+      await tester.enterText(fields.at(2), 'Nueva2026!');
+      await button(change);
+      expect(find.text(wrongCode), findsOneWidget);
+      await tester.enterText(fields.at(0), demoResetCode);
+      await button(change);
+      expect(find.text(success), findsOneWidget);
+      await button(backLogin);
+      expect(find.text(demoEmail), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(1), demoPassword);
+      await button(login);
+      expect(find.text(invalid), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(1), 'Nueva2026!');
+      await button(login);
+      expect(find.text(greeting), findsOneWidget);
+      expect(store.load().step, FlowStep.existingAccount);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
